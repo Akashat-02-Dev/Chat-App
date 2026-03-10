@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">RealTimeChat</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="sign_out">Sign out</string>
+    <string name="message_hint">Message</string>
+    <string name="send">Send</string>
+    <string name="pick_image">Pick image</string>
+    <string name="online">Online</string>
+    <string name="offline">Offline</string>
+    <string name="last_seen">Last seen %1$s</string>
+    <string name="error_invalid_email">Enter a valid email</string>
+    <string name="error_invalid_password">Password must be at least 6 characters</string>
+    <string name="error_generic">Something went wrong</string>
+</resources>
