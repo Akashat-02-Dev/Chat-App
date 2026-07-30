@@ -6,5 +6,12 @@
     <color name="teal_700">#018786</color>
     <color name="black">#000000</color>
     <color name="white">#FFFFFF</color>
-</resources>
 
+    <!-- Theme-aware colors -->
+    <color name="color_incoming_bubble">#E5E5EA</color>
+    <color name="color_outgoing_bubble">#007AFF</color>
+    <color name="color_window_background">#F2F2F7</color>
+    <color name="color_translucent_bar">#D9FFFFFF</color>
+    <color name="color_glass_input_bg">#E5FFFFFF</color>
+    <color name="color_glass_input_stroke">#1A000000</color>
+</resources>
