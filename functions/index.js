@@ -30,7 +30,7 @@ exports.notifyNewMessage = functions.firestore
 
     const senderDoc = await admin.firestore().collection("users").doc(senderId).get();
     const sender = senderDoc.exists ? senderDoc.data() || {} : {};
-    const senderName = sender.displayName || sender.email || "New message";
+    const senderName = sender.displayName || sender.phoneNumber || "New message";
 
     const type = message.type;
     const text = (message.text || "").toString();

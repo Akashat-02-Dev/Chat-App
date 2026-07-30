@@ -2,26 +2,74 @@ package com.example.realtimechat.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Patterns;
+import android.os.CountDownTimer;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.realtimechat.R;
 import com.example.realtimechat.data.FirestoreRefs;
 import com.example.realtimechat.databinding.ActivityAuthBinding;
+import com.google.firebase.FirebaseException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.PhoneAuthCredential;
+import com.google.firebase.auth.PhoneAuthOptions;
+import com.google.firebase.auth.PhoneAuthProvider;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.SetOptions;
 
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public final class AuthActivity extends AppCompatActivity {
     private ActivityAuthBinding binding;
     private FirebaseAuth auth;
+
+    private String verificationId;
+    private PhoneAuthProvider.ForceResendingToken resendToken;
+    private CountDownTimer countDownTimer;
+    private boolean isVerificationInProgress = false;
+
+    private final PhoneAuthProvider.OnVerificationStateChangedCallbacks callbacks =
+            new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                @Override
+                public void onVerificationCompleted(@NonNull PhoneAuthCredential credential) {
+                    setLoading(false);
+                    isVerificationInProgress = false;
+                    // Auto-retrieval or instant validation succeeded
+                    signInWithPhoneAuthCredential(credential);
+                }
+
+                @Override
+                public void onVerificationFailed(@NonNull FirebaseException e) {
+                    setLoading(false);
+                    isVerificationInProgress = false;
+                    Toast.makeText(AuthActivity.this, e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic), Toast.LENGTH_LONG).show();
+                }
+
+                @Override
+                public void onCodeSent(@NonNull String verificationId, @NonNull PhoneAuthProvider.ForceResendingToken token) {
+                    setLoading(false);
+                    isVerificationInProgress = false;
+                    AuthActivity.this.verificationId = verificationId;
+                    AuthActivity.this.resendToken = token;
+
+                    // Switch layout states to OTP Verification
+                    binding.layoutPhoneEntry.setVisibility(View.GONE);
+                    binding.layoutOtpVerification.setVisibility(View.VISIBLE);
+                    
+                    String phone = getFullPhoneNumber();
+                    binding.tvOtpSubtitle.setText(String.format("Enter the 6-digit OTP code sent to %s.", phone));
+
+                    startResendTimer();
+                    Toast.makeText(AuthActivity.this, "Verification code sent!", Toast.LENGTH_SHORT).show();
+                }
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,62 +79,94 @@ public final class AuthActivity extends AppCompatActivity {
 
         auth = FirebaseAuth.getInstance();
 
-        binding.signIn.setOnClickListener(v -> signIn());
-        binding.createAccount.setOnClickListener(v -> createAccount());
+        binding.btnSendOtp.setOnClickListener(v -> sendVerificationCode());
+        binding.btnVerifyOtp.setOnClickListener(v -> verifyOtpCode());
+        binding.tvChangeNumber.setOnClickListener(v -> changePhoneNumber());
     }
 
-    private void signIn() {
-        AuthInput input = readAndValidate();
-        if (input == null) {
+    @Override
+    protected void onDestroy() {
+        if (countDownTimer != null) {
+            countDownTimer.cancel();
+        }
+        super.onDestroy();
+    }
+
+    private void sendVerificationCode() {
+        String phone = getFullPhoneNumber();
+        if (TextUtils.isEmpty(phone) || phone.length() < 10) {
+            binding.phoneNumberLayout.setError("Enter a valid phone number");
+            return;
+        }
+        binding.phoneNumberLayout.setError(null);
+
+        setLoading(true);
+        isVerificationInProgress = true;
+
+        PhoneAuthOptions options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(callbacks)
+                .build();
+
+        PhoneAuthProvider.verifyPhoneNumber(options);
+    }
+
+    private void verifyOtpCode() {
+        String code = binding.etOtpCode.getText() != null ? binding.etOtpCode.getText().toString().trim() : "";
+        if (TextUtils.isEmpty(code) || code.length() < 6) {
+            binding.otpCodeLayout.setError("Enter the 6-digit OTP code");
+            return;
+        }
+        binding.otpCodeLayout.setError(null);
+
+        if (verificationId == null) {
+            Toast.makeText(this, "Session expired. Request a new code.", Toast.LENGTH_SHORT).show();
             return;
         }
 
         setLoading(true);
-        auth.signInWithEmailAndPassword(input.email, input.password)
+        PhoneAuthCredential credential = PhoneAuthProvider.getCredential(verificationId, code);
+        signInWithPhoneAuthCredential(credential);
+    }
+
+    private void signInWithPhoneAuthCredential(PhoneAuthCredential credential) {
+        auth.signInWithCredential(credential)
                 .addOnSuccessListener(result -> {
                     setLoading(false);
                     ensureUserDocument();
-                    startActivity(new Intent(this, MainActivity.class));
+                    startActivity(new Intent(AuthActivity.this, MainActivity.class));
                     finish();
                 })
                 .addOnFailureListener(e -> {
                     setLoading(false);
-                    Toast.makeText(this, e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic), Toast.LENGTH_LONG).show();
+                    Toast.makeText(AuthActivity.this, e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic), Toast.LENGTH_LONG).show();
                 });
     }
 
-    private void createAccount() {
-        AuthInput input = readAndValidate();
-        if (input == null) {
-            return;
+    private void changePhoneNumber() {
+        if (countDownTimer != null) {
+            countDownTimer.cancel();
         }
-
-        setLoading(true);
-        auth.createUserWithEmailAndPassword(input.email, input.password)
-                .addOnSuccessListener(result -> {
-                    setLoading(false);
-                    ensureUserDocument();
-                    startActivity(new Intent(this, MainActivity.class));
-                    finish();
-                })
-                .addOnFailureListener(e -> {
-                    setLoading(false);
-                    Toast.makeText(this, e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic), Toast.LENGTH_LONG).show();
-                });
+        binding.layoutOtpVerification.setVisibility(View.GONE);
+        binding.layoutPhoneEntry.setVisibility(View.VISIBLE);
+        binding.etOtpCode.setText("");
+        verificationId = null;
     }
 
     private void ensureUserDocument() {
         String uid = auth.getUid();
-        String email = auth.getCurrentUser() != null ? auth.getCurrentUser().getEmail() : null;
+        String phone = auth.getCurrentUser() != null ? auth.getCurrentUser().getPhoneNumber() : null;
         if (uid == null) {
             return;
         }
 
         Map<String, Object> doc = new HashMap<>();
         doc.put("uid", uid);
-        if (email != null) {
-            doc.put("email", email);
-            doc.put("displayName", defaultDisplayName(email));
+        if (phone != null) {
+            doc.put("phoneNumber", phone);
+            doc.put("displayName", defaultDisplayName(phone));
         }
         doc.put("online", true);
         doc.put("lastSeen", FieldValue.serverTimestamp());
@@ -94,51 +174,73 @@ public final class AuthActivity extends AppCompatActivity {
         FirestoreRefs.user(uid).set(doc, SetOptions.merge());
     }
 
+    private void startResendTimer() {
+        binding.tvResendTimer.setEnabled(false);
+        if (countDownTimer != null) {
+            countDownTimer.cancel();
+        }
+
+        countDownTimer = new CountDownTimer(30000, 1000) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                binding.tvResendTimer.setText(String.format(Locale.getDefault(), "Resend code in %ds", millisUntilFinished / 1000));
+            }
+
+            @Override
+            public void onFinish() {
+                binding.tvResendTimer.setText("Resend OTP Code");
+                binding.tvResendTimer.setEnabled(true);
+                binding.tvResendTimer.setOnClickListener(v -> resendVerificationCode());
+            }
+        }.start();
+    }
+
+    private void resendVerificationCode() {
+        String phone = getFullPhoneNumber();
+        if (TextUtils.isEmpty(phone) || resendToken == null) {
+            Toast.makeText(this, "Session error, try again.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        setLoading(true);
+        PhoneAuthOptions options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(phone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(callbacks)
+                .setForceResendingToken(resendToken)
+                .build();
+
+        PhoneAuthProvider.verifyPhoneNumber(options);
+    }
+
+    private String getFullPhoneNumber() {
+        String country = binding.etCountryCode.getText() != null ? binding.etCountryCode.getText().toString().trim() : "";
+        String number = binding.etPhoneNumber.getText() != null ? binding.etPhoneNumber.getText().toString().trim() : "";
+
+        if (TextUtils.isEmpty(number)) {
+            return "";
+        }
+        if (!country.startsWith("+")) {
+            country = "+" + country;
+        }
+        return country + number;
+    }
+
     private void setLoading(boolean loading) {
-        binding.progress.setVisibility(loading ? View.VISIBLE : View.GONE);
-        binding.signIn.setEnabled(!loading);
-        binding.createAccount.setEnabled(!loading);
-        binding.email.setEnabled(!loading);
-        binding.password.setEnabled(!loading);
+        binding.authProgress.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.btnSendOtp.setEnabled(!loading);
+        binding.btnVerifyOtp.setEnabled(!loading);
+        binding.etCountryCode.setEnabled(!loading);
+        binding.etPhoneNumber.setEnabled(!loading);
+        binding.etOtpCode.setEnabled(!loading);
+        binding.tvChangeNumber.setEnabled(!loading);
     }
 
-    private AuthInput readAndValidate() {
-        binding.emailLayout.setError(null);
-        binding.passwordLayout.setError(null);
-
-        String email = binding.email.getText() != null ? binding.email.getText().toString().trim() : "";
-        String password = binding.password.getText() != null ? binding.password.getText().toString() : "";
-
-        boolean valid = true;
-        if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            binding.emailLayout.setError(getString(R.string.error_invalid_email));
-            valid = false;
+    private String defaultDisplayName(String phone) {
+        if (phone.length() >= 5) {
+            return "User " + phone.substring(phone.length() - 5);
         }
-        if (password.length() < 6) {
-            binding.passwordLayout.setError(getString(R.string.error_invalid_password));
-            valid = false;
-        }
-
-        if (!valid) {
-            return null;
-        }
-        return new AuthInput(email, password);
-    }
-
-    private String defaultDisplayName(String email) {
-        int at = email.indexOf('@');
-        String base = at > 0 ? email.substring(0, at) : email;
-        return base.substring(0, 1).toUpperCase(Locale.getDefault()) + base.substring(1);
-    }
-
-    private static final class AuthInput {
-        final String email;
-        final String password;
-
-        AuthInput(String email, String password) {
-            this.email = email;
-            this.password = password;
-        }
+        return "User " + phone;
     }
 }
-

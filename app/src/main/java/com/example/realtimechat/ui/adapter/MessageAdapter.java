@@ -112,7 +112,7 @@ public final class MessageAdapter extends ListAdapter<ChatMessage, RecyclerView.
         }
 
         void bind(ChatMessage message) {
-            bindCommon(binding.getRoot(), binding.text, binding.image, binding.time, message);
+            bindCommon(binding.getRoot(), binding.tvMessage, binding.ivMessageImage, binding.tvTimestamp, message);
         }
     }
 
@@ -125,7 +125,14 @@ public final class MessageAdapter extends ListAdapter<ChatMessage, RecyclerView.
         }
 
         void bind(ChatMessage message) {
-            bindCommon(binding.getRoot(), binding.text, binding.image, binding.time, message);
+            bindCommon(binding.getRoot(), binding.tvMessage, binding.ivMessageImage, binding.tvTimestamp, message);
+            if (message != null) {
+                if (message.seenAt != null) {
+                    binding.ivStatusCheck.setImageResource(com.example.realtimechat.R.drawable.ic_check_double);
+                } else {
+                    binding.ivStatusCheck.setImageResource(com.example.realtimechat.R.drawable.ic_check_single);
+                }
+            }
         }
     }
 
