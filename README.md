@@ -89,17 +89,17 @@ The database is protected by a strict, participant-aware access control firewall
 
 ```mermaid
 graph TD
-    User[Client App / User] -->|Requests Action| FW[Firestore Security Rules Firewall]
+    User["Client App / User"] -->|"Requests Action"| FW["Firestore Security Rules Firewall"]
     
-    FW -->|Read/Write user profile| RuleUsers{request.auth != null?}
-    RuleUsers -->|Yes| MatchUid{request.auth.uid == targetUid?}
-    MatchUid -->|Yes| AllowWrite[Allow Write/Edit Profile]
-    RuleUsers -->|Yes (Get/Search)| AllowReadUsers[Allow Read Profiles]
+    FW -->|"Read/Write user profile"| RuleUsers{"request.auth != null?"}
+    RuleUsers -->|"Yes"| MatchUid{"request.auth.uid == targetUid?"}
+    MatchUid -->|"Yes"| AllowWrite["Allow Write/Edit Profile"]
+    RuleUsers -->|"Yes (Get/Search)"| AllowReadUsers["Allow Read Profiles"]
     
-    FW -->|Read/Write Chat or Messages| RuleChats{request.auth != null?}
-    RuleChats -->|Yes| ParseChatId{Is request.auth.uid part of chatId.split('_')?}
-    ParseChatId -->|Yes| AllowChat[Allow Access to Chat & Sub-Messages]
-    ParseChatId -->|No| DenyChat[Block Access - Missing Permissions]
+    FW -->|"Read/Write Chat or Messages"| RuleChats{"request.auth != null?"}
+    RuleChats -->|"Yes"| ParseChatId{"Is request.auth.uid part of chatId.split('_')?"}
+    ParseChatId -->|"Yes"| AllowChat["Allow Access to Chat & Sub-Messages"]
+    ParseChatId -->|"No"| DenyChat["Block Access - Missing Permissions"]
 ```
 
 ---
