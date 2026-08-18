@@ -36,9 +36,28 @@ public final class E2EEncryptionManager {
     private E2EEncryptionManager() {
     }
 
+    public static SharedPreferences getSecurePrefs(Context context) {
+        try {
+            androidx.security.crypto.MasterKey masterKey = new androidx.security.crypto.MasterKey.Builder(context)
+                    .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+                    .build();
+
+            return androidx.security.crypto.EncryptedSharedPreferences.create(
+                    context,
+                    PREF_NAME,
+                    masterKey,
+                    androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            );
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to create EncryptedSharedPreferences, falling back", e);
+            return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        }
+    }
+
     public static void ensureKeysGeneratedAndUploaded(Context context, String uid) {
         if (uid == null) return;
-        SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences prefs = getSecurePrefs(context);
         String privStr = prefs.getString(KEY_PRIVATE, null);
         String pubStr = prefs.getString(KEY_PUBLIC, null);
         boolean uploaded = prefs.getBoolean(KEY_UPLOADED, false);
@@ -79,7 +98,7 @@ public final class E2EEncryptionManager {
     }
 
     public static PrivateKey getLocalPrivateKey(Context context) throws Exception {
-        SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences prefs = getSecurePrefs(context);
         String privStr = prefs.getString(KEY_PRIVATE, null);
         if (privStr == null) {
             throw new IllegalStateException("Private key not generated yet");

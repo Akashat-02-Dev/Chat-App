@@ -33,7 +33,7 @@ The codebase adheres to clean separation of concerns and robust client-side encr
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                               DATA LAYER                                │
 │   UserProfile (Schema Model) ◄──►  E2EEncryptionManager (ECDH/AES-GCM)   │
-│   FirestoreRefs (DB Paths)   ◄──►  SharedPreferences (Private Key Cache)│
+│   FirestoreRefs (DB Paths)   ◄──►  EncryptedSharedPreferences (Key Cache)│
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │ (Network Requests)
                                      ▼
